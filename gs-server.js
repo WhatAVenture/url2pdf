@@ -10,28 +10,16 @@ app.post('/flatten', upload.single('pdf'), (req, res) => {
     const output = input + '_flat.pdf';
 
     try {
-        const cairoOutput = input + '_cairo.pdf';
-
-        const cairoResult = spawnSync('pdftocairo', [
-            '-pdf',
-            '-origpagesizes',
-            input,
-            cairoOutput
-        ], { stdio: 'pipe' });
-
-        console.log('pdftocairo stderr:', cairoResult.stderr?.toString());
-        console.log('pdftocairo status:', cairoResult.status);
-
-        if (cairoResult.status !== 0) {
-            throw new Error('pdftocairo error: ' + cairoResult.stderr?.toString());
-        }
-
+        // Structural cleanup only. The PDF is not re-rendered (it used to go through pdftocairo,
+        // which rewrote every page and font): Chrome already embeds real fonts once the page
+        // uses static ones, and its output must stay readable by the worker's PDFsharp 1.32,
+        // which cannot read object or cross-reference streams.
         const qpdfResult = spawnSync('qpdf', [
             '--linearize',
             '--object-streams=disable',
             '--normalize-content=n',
             '--min-version=1.4',
-            cairoOutput,
+            input,
             output
         ], { stdio: 'pipe' });
 
@@ -44,11 +32,11 @@ app.post('/flatten', upload.single('pdf'), (req, res) => {
 
         res.setHeader('Content-Type', 'application/pdf');
         fs.createReadStream(output).pipe(res).on('finish', () => {
-            [input, cairoOutput, output].forEach(f => { try { fs.unlinkSync(f); } catch (_) {} });
+            [input, output].forEach(f => { try { fs.unlinkSync(f); } catch (_) {} });
         });
     } catch (e) {
         console.error(e);
-        [input, input + '_cairo.pdf', output].forEach(f => { try { fs.unlinkSync(f); } catch (_) {} });
+        [input, output].forEach(f => { try { fs.unlinkSync(f); } catch (_) {} });
         res.status(500).send(e.message);
     }
 });

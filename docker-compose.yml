@@ -20,7 +20,7 @@ services:
     ports:
       - "3001:3001"
     command: >
-      sh -c "apk add --no-cache poppler-utils qpdf font-opensans nodejs npm &&
+      sh -c "apk add --no-cache qpdf nodejs npm &&
              cd /app &&
              npm install express multer &&
              node server.js"
