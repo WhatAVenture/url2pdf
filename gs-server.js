@@ -41,4 +41,14 @@ app.post('/flatten', upload.single('pdf'), (req, res) => {
     }
 });
 
+// For the uptime monitor: up only if qpdf can actually run, not just Express.
+app.get('/health', (req, res) => {
+    const qpdf = spawnSync('qpdf', ['--version'], { stdio: 'pipe', timeout: 5000 });
+    if (qpdf.status === 0) {
+        res.send('ok');
+    } else {
+        res.status(503).send('qpdf unavailable');
+    }
+});
+
 app.listen(3001, () => console.log('PDF cleanup service on 3001'));
